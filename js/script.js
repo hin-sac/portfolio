@@ -1,118 +1,129 @@
+const $ = id => document.getElementById(id);
+const root = document.documentElement;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-// Initialize AOS
-const reducedMotion = window.matchMedia(
-    "(prefers-reduced-motion: reduce)"
-).matches;
+// Theme: System, Light or Dark
+const systemDark = matchMedia("(prefers-color-scheme: dark)");
+const themeSelect = $("theme");
+try { themeSelect.value = localStorage.getItem("theme") || "system"; } catch (e) {}
 
-AOS.init({
-    duration: reducedMotion ? 0 : 1000,
-    once: true,
-    offset: 100,
-    disable: reducedMotion
+function applyTheme() {
+  const choice = themeSelect.value;
+  const dark = choice === "dark" || (choice === "system" && systemDark.matches);
+  root.dataset.theme = dark ? "dark" : "light";
+}
+themeSelect.addEventListener("change", () => {
+  try { localStorage.setItem("theme", themeSelect.value); } catch (e) {}
+  applyTheme();
+});
+systemDark.addEventListener("change", applyTheme);
+applyTheme();
+
+// Mobile menu
+const menu = $("menu");
+const menuBtn = $("menuBtn");
+function setMenu(open) {
+  menu.classList.toggle("open", open);
+  menuBtn.setAttribute("aria-expanded", open);
+}
+menuBtn.addEventListener("click", () => setMenu(!menu.classList.contains("open")));
+document.addEventListener("click", e => {
+  if (!menuBtn.contains(e.target) && (!menu.contains(e.target) || e.target.closest("a"))) setMenu(false);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && menu.classList.contains("open")) {
+    setMenu(false);
+    menuBtn.focus();
+  }
 });
 
+// Scroll progress, active link and back-to-top
+const sections = [...document.querySelectorAll("section[id]")];
+const links = [...menu.querySelectorAll("a")];
+function onScroll() {
+  const max = root.scrollHeight - innerHeight;
+  $("progress").style.transform = `scaleX(${max > 0 ? scrollY / max : 0})`;
+  $("top").classList.toggle("show", scrollY > 500);
 
-// Typing animation
-const typingText = document.getElementById("typing-text");
+  let current = "home";
+  sections.forEach(s => { if (s.getBoundingClientRect().top < 150) current = s.id; });
+  if (max > 0 && scrollY >= max - 2) current = "contact";
 
-const words = [
-    "Web Developer",
-    "Python Developer",
-    "Programmer",
-    "Creative Thinker"
-];
-
-let wordIndex = 0;
-let charIndex = 0;
-let deleting = false;
-
-function typeEffect() {
-
-    const currentWord = words[wordIndex];
-
-    charIndex += deleting ? -1 : 1;
-
-    typingText.textContent =
-        currentWord.substring(0, charIndex);
-
-    let speed = deleting ? 50 : 100;
-
-    if (!deleting && charIndex === currentWord.length) {
-        deleting = true;
-        speed = 1500;
-    } else if (deleting && charIndex === 0) {
-        deleting = false;
-        wordIndex = (wordIndex + 1) % words.length;
-        speed = 500;
+  links.forEach(link => {
+    const active = link.hash === "#" + current;
+    link.classList.toggle("active", active);
+    if (active) {
+      $("indicator").style.width = link.offsetWidth + "px";
+      $("indicator").style.transform = `translateX(${link.offsetLeft}px)`;
     }
-
-    setTimeout(typeEffect, speed);
+  });
 }
+addEventListener("scroll", onScroll, { passive: true });
+addEventListener("resize", onScroll);
+document.fonts.ready.then(onScroll);
+onScroll();
 
-if (typingText && !reducedMotion) {
-    typeEffect();
-} else if (typingText) {
-    typingText.textContent = words[0];
-}
-
-
-// Automatic year
-document.getElementById("year").textContent =
-    new Date().getFullYear();
-
-
-// Navbar active link
-const sections = document.querySelectorAll("section[id]");
-const navLinks = document.querySelectorAll(".nav-link");
-
-function updateActiveLink() {
-
-    let current = "home";
-
-    sections.forEach(section => {
-
-        if (window.scrollY >= section.offsetTop - 150) {
-            current = section.id;
-        }
-
+// Reveal sections as they appear
+if ("IntersectionObserver" in window && !reduced) {
+  root.classList.add("js");
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add("in");
+        observer.unobserve(entry.target);
+      }
     });
-
-    navLinks.forEach(link => {
-
-        link.classList.toggle(
-            "active",
-            link.getAttribute("href") === "#" + current
-        );
-
-    });
+  }, { rootMargin: "0px 0px -60px 0px" });
+  document.querySelectorAll(".reveal").forEach(el => observer.observe(el));
 }
 
-window.addEventListener("scroll", updateActiveLink, {
-    passive: true
+// Typing effect
+const words = ["Zoho Developer", "Consultant", "Programmer", "Creative Thinker"];
+let word = 0, count = words[0].length, deleting = true;
+function type() {
+  count += deleting ? -1 : 1;
+  $("typing").textContent = words[word].slice(0, count);
+  let delay = deleting ? 50 : 100;
+  if (!deleting && count === words[word].length) {
+    deleting = true;
+    delay = 1500;
+  } else if (deleting && count === 0) {
+    deleting = false;
+    word = (word + 1) % words.length;
+    delay = 400;
+  }
+  setTimeout(type, delay);
+}
+if (!reduced) setTimeout(type, 1500);
+
+// Copy email
+const email = "sachinvennilavan01@gmail.com";
+$("copy").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(email);
+    $("status").textContent = "Email copied.";
+  } catch (e) {
+    $("status").textContent = "Copy this address: " + email;
+  }
 });
 
-updateActiveLink();
-
-
-// Close mobile navbar
-const navbarMenu = document.getElementById("navbarMenu");
-
-navLinks.forEach(link => {
-
-    link.addEventListener("click", () => {
-
-        if (navbarMenu.classList.contains("show")) {
-
-            bootstrap.Collapse
-                .getOrCreateInstance(navbarMenu)
-                .hide();
-
-        }
-
+// Contact form
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const form = e.target;
+  $("status").textContent = "Sending…";
+  try {
+    const response = await fetch(form.action, {
+      method: "POST",
+      body: new FormData(form),
+      headers: { Accept: "application/json" }
     });
-
+    if (!response.ok) throw new Error();
+    form.reset();
+    $("status").textContent = "Message sent.";
+  } catch (error) {
+    $("status").textContent = "Message not sent. Please email to " + email;
+  }
 });
 
-
-// Console message
-console.log("Portfolio website loaded successfully!");
+$("year").textContent = new Date().getFullYear();
