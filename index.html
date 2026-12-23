@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sachin | Zoho Developer & Consultant</title>
 
-  <!-- Sets the theme before the page is drawn, to avoid a flash -->
+  <!-- Sets the theme before the page is drawn -->
   <script>
     (function () {
-      var saved = "system";
-      try { saved = localStorage.getItem("theme") || "system"; } catch (e) {}
-      var dark = saved === "dark" || (saved === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+      var saved = null;
+      try { saved = localStorage.getItem("theme"); } catch (e) {}
+      var dark = saved === "dark" || (saved !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
       document.documentElement.dataset.theme = dark ? "dark" : "light";
     })();
   </script>
@@ -32,11 +32,9 @@
     <a href="#experience">Experience</a>
     <a href="#projects">Projects</a>
     <a href="#contact">Contact</a>
-    <select id="theme" aria-label="Theme">
-      <option value="system">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
+    <button type="button" id="theme" role="switch" aria-label="Dark mode">
+      <i class="fas fa-sun"></i><i class="fas fa-moon"></i><span></span>
+    </button>
     <span id="indicator"></span>
   </nav>
 </header>
@@ -66,12 +64,12 @@
     </ol>
   </section>
 
-  <section id="about" class="reveal">
+  <section id="about">
     <h2>About me</h2>
     <p>I'm Sachin, a Zoho developer and consultant based in Tamil Nadu, India. I enjoy solving problems, building applications and learning new technologies.</p>
   </section>
 
-  <section id="skills" class="reveal">
+  <section id="skills">
     <h2>Skills</h2>
     <h3>Zoho</h3>
     <!-- Keep only the tools you really use -->
@@ -89,7 +87,7 @@
     </ul>
   </section>
 
-  <section id="experience" class="reveal">
+  <section id="experience">
     <h2>Experience</h2>
     <ul class="timeline">
       <li><h3>[Job title], [Company]</h3><p>[Start date] to [end date]. [What you did and achieved]</p></li>
@@ -97,7 +95,7 @@
     </ul>
   </section>
 
-  <section id="projects" class="reveal">
+  <section id="projects">
     <h2>Projects</h2>
     <div class="grid wide">
       <details class="card">
@@ -122,25 +120,25 @@
     </div>
   </section>
 
-  <section id="contact" class="reveal">
+  <section id="contact">
     <h2>Contact me</h2>
     <p>Have a project or opportunity? Send me a message.</p>
-    <!-- Replace YOUR_ID with your Formspree form ID -->
-    <form id="form" action="https://portfolio-message.hin-sac.workers.dev/" method="POST">
+    <!-- Use your Cloudflare Worker URL -->
+    <form id="form" action="https://YOUR-WORKER.workers.dev" method="POST">
       <input name="website" hidden tabindex="-1" autocomplete="off">
-      <input name="name" placeholder="Your name" aria-label="Your name" required>
-      <input name="email" type="email" placeholder="Your email" aria-label="Your email" required>
-      <textarea name="message" rows="5" placeholder="Your message" aria-label="Your message" required></textarea>
+      <input name="name" placeholder="Your name" aria-label="Your name" maxlength="100" required>
+      <input name="email" type="email" placeholder="Your email" aria-label="Your email" maxlength="200" required>
+      <textarea name="message" rows="5" placeholder="Your message" aria-label="Your message" maxlength="3000" required></textarea>
       <button class="btn">Send message</button>
       <button type="button" class="btn ghost" id="copy">Copy email</button>
       <p id="status" role="status"></p>
     </form>
+    <p><small>Your details are saved so I can reply.</small></p>
+    <footer>© <span id="year"></span> Sachin</footer>
   </section>
 </main>
 
-<footer>© <span id="year"></span> Sachin</footer>
 <a id="top" href="#home" aria-label="Back to top"><i class="fas fa-arrow-up"></i></a>
-
 <script src="js/script.js"></script>
 </body>
 </html>
