@@ -1,19 +1,23 @@
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const header = document.querySelector("header");
+const sections = [...document.querySelectorAll("main > section")];
 
-// Theme: System, Light or Dark
+// Theme: follows the system until the visitor uses the toggle
 const systemDark = matchMedia("(prefers-color-scheme: dark)");
-const themeSelect = $("theme");
-try { themeSelect.value = localStorage.getItem("theme") || "system"; } catch (e) {}
+const themeBtn = $("theme");
+let choice = null;
+try { choice = localStorage.getItem("theme"); } catch (e) {}
 
 function applyTheme() {
-  const choice = themeSelect.value;
-  const dark = choice === "dark" || (choice === "system" && systemDark.matches);
+  const dark = choice === "dark" || (choice !== "light" && systemDark.matches);
   root.dataset.theme = dark ? "dark" : "light";
+  themeBtn.setAttribute("aria-checked", dark);
 }
-themeSelect.addEventListener("change", () => {
-  try { localStorage.setItem("theme", themeSelect.value); } catch (e) {}
+themeBtn.addEventListener("click", () => {
+  choice = root.dataset.theme === "dark" ? "light" : "dark";
+  try { localStorage.setItem("theme", choice); } catch (e) {}
   applyTheme();
 });
 systemDark.addEventListener("change", applyTheme);
@@ -38,7 +42,6 @@ document.addEventListener("keydown", e => {
 });
 
 // Scroll progress, active link and back-to-top
-const sections = [...document.querySelectorAll("section[id]")];
 const links = [...menu.querySelectorAll("a")];
 function onScroll() {
   const max = root.scrollHeight - innerHeight;
@@ -46,8 +49,7 @@ function onScroll() {
   $("top").classList.toggle("show", scrollY > 500);
 
   let current = "home";
-  sections.forEach(s => { if (s.getBoundingClientRect().top < 150) current = s.id; });
-  if (max > 0 && scrollY >= max - 2) current = "contact";
+  sections.forEach(s => { if (s.getBoundingClientRect().top < innerHeight / 2) current = s.id; });
 
   links.forEach(link => {
     const active = link.hash === "#" + current;
@@ -59,11 +61,52 @@ function onScroll() {
   });
 }
 addEventListener("scroll", onScroll, { passive: true });
-addEventListener("resize", onScroll);
-document.fonts.ready.then(onScroll);
-onScroll();
 
-// Reveal sections as they appear
+// Card deck: tall cards scroll fully before being covered
+function stack() {
+  const h = header.offsetHeight;
+  root.style.setProperty("--header", h + "px");
+  sections.forEach(s => {
+    s.style.top = Math.min(h, innerHeight - s.offsetHeight) + "px";
+  });
+  onScroll();
+}
+
+function goTo(id) {
+  const index = sections.findIndex(s => s.id === id);
+  if (index < 0) return false;
+  scrollTo(0, sections.slice(0, index).reduce((sum, s) => sum + s.offsetHeight, 0));
+  return true;
+}
+
+document.addEventListener("click", e => {
+  const link = e.target.closest('a[href^="#"]');
+  if (link && goTo(link.hash.slice(1))) {
+    e.preventDefault();
+    history.pushState(null, "", link.hash);
+  }
+});
+
+// Bring a covered card back when keyboard focus moves into it
+document.querySelector("main").addEventListener("focusin", e => {
+  const section = e.target.closest("section");
+  const next = sections[sections.indexOf(section) + 1];
+  if (next && e.target.getBoundingClientRect().bottom > next.getBoundingClientRect().top) {
+    goTo(section.id);
+  }
+});
+
+if ("ResizeObserver" in window) {
+  const resizer = new ResizeObserver(stack);
+  sections.forEach(s => resizer.observe(s));
+}
+addEventListener("resize", stack);
+addEventListener("popstate", () => goTo(location.hash.slice(1) || "home"));
+addEventListener("load", () => goTo(location.hash.slice(1)));
+document.fonts.ready.then(stack);
+stack();
+
+// Draw the timeline when it appears
 if ("IntersectionObserver" in window && !reduced) {
   root.classList.add("js");
   const observer = new IntersectionObserver(entries => {
@@ -73,8 +116,8 @@ if ("IntersectionObserver" in window && !reduced) {
         observer.unobserve(entry.target);
       }
     });
-  }, { rootMargin: "0px 0px -60px 0px" });
-  document.querySelectorAll(".reveal").forEach(el => observer.observe(el));
+  }, { threshold: 0.2 });
+  observer.observe($("experience"));
 }
 
 // Typing effect
@@ -111,19 +154,18 @@ $("copy").addEventListener("click", async () => {
 $("form").addEventListener("submit", async e => {
   e.preventDefault();
   const form = e.target;
+  const send = form.querySelector("button:not([type])");
+  send.disabled = true;
   $("status").textContent = "Sending…";
   try {
-    const response = await fetch(form.action, {
-      method: "POST",
-      body: new FormData(form),
-      headers: { Accept: "application/json" }
-    });
+    const response = await fetch(form.action, { method: "POST", body: new FormData(form) });
     if (!response.ok) throw new Error();
     form.reset();
     $("status").textContent = "Message sent.";
   } catch (error) {
-    $("status").textContent = "Message not sent. Please email to " + email;
+    $("status").textContent = "Message not sent. Please email " + email;
   }
+  send.disabled = false;
 });
 
 $("year").textContent = new Date().getFullYear();
